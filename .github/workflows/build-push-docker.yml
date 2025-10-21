@@ -49,3 +49,33 @@ jobs:
           subject-name: ${{ vars.REGISTRY }}/${{ vars.IMAGE_NAME }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+      - name: Extract metadata for MCP Docker image
+        id: mcp-meta
+        uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
+        with:
+          images: ${{ vars.MCP_IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest
+
+      - name: Build and push MCP Docker image
+        id: mcp-push
+        uses: docker/build-push-action@3b5e8027fcad23fda98b2e3ac259d8d67585f671
+        env:
+          MCP_READONLY: true
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          MONGO_DB: ${{ secrets.MONGO_DB }}
+        with:
+          context: ./mcp-mongo-analytics-ro
+          file: ./mcp-mongo-analytics-ro/Dockerfile
+          push: true
+          tags: ${{ steps.mcp-meta.outputs.tags }}
+          labels: ${{ steps.mcp-meta.outputs.labels }}
+
+      - name: Generate MCP artifact attestation
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-name: ${{ vars.MCP_REGISTRY || vars.REGISTRY }}/${{ vars.MCP_IMAGE_NAME }}
+          subject-digest: ${{ steps.mcp-push.outputs.digest }}
+          push-to-registry: true
